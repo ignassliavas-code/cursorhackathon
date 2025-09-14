@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Browser Automation Assistant</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            height: 100vh;
+            display: flex;
+            background: #f5f5f5;
+        }
+        
+        /* Main browser area - 75% */
+        .browser-area {
+            flex: 3;
+            background: white;
+            position: relative;
+            border-right: 1px solid #e5e5e5;
+        }
+        
+        .browser-header {
+            background: #fff;
+            border-bottom: 1px solid #e5e5e5;
+            padding: 12px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        
+        .url-bar {
+            background: #f8f9fa;
+            border: 1px solid #e5e5e5;
+            border-radius: 6px;
+            padding: 8px 12px;
+            flex: 1;
+            margin: 0 20px;
+            font-size: 14px;
+        }
+        
+        .browser-content {
+            height: calc(100vh - 60px);
+            position: relative;
+        }
+        
+        .browser-iframe {
+            width: 100%;
+            height: 100%;
+            border: none;
+        }
+        
+        .loading-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(255, 255, 255, 0.9);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            color: #666;
+        }
+        
+        /* Chat sidebar - 25% */
+        .chat-sidebar {
+            flex: 1;
+            background: white;
+            display: flex;
+            flex-direction: column;
+            min-width: 300px;
+        }
+        
+        .chat-header {
+            background: #4f46e5;
+            color: white;
+            padding: 16px;
+            text-align: center;
+        }
+        
+        .chat-header h2 {
+            font-size: 16px;
+            font-weight: 600;
+        }
+        
+        .chat-header p {
+            font-size: 12px;
+            opacity: 0.9;
+            margin-top: 4px;
+        }
+        
+        .current-step {
+            background: #f0f9ff;
+            border-bottom: 1px solid #e0e7ff;
+            padding: 16px;
+        }
+        
+        .step-status {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+        
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #94a3b8;
+        }
+        
+        .status-dot.pending { background: #94a3b8; }
+        .status-dot.in-progress { background: #3b82f6; animation: pulse 2s infinite; }
+        .status-dot.completed { background: #10b981; }
+        .status-dot.waiting { background: #f59e0b; }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        
+        .step-title {
+            font-size: 12px;
+            font-weight: 600;
+            color: #374151;
+        }
+        
+        .step-description {
+            font-size: 14px;
+            color: #1f2937;
+            margin-bottom: 12px;
+        }
+        
+        .step-actions {
+            display: flex;
+            gap: 8px;
+        }
+        
+        .btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .btn-primary {
+            background: #3b82f6;
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            background: #2563eb;
+        }
+        
+        .btn-secondary {
+            background: #f3f4f6;
+            color: #374151;
+        }
+        
+        .btn-secondary:hover {
+            background: #e5e7eb;
+        }
+        
+        .btn-success {
+            background: #10b981;
+            color: white;
+        }
+        
+        .btn-success:hover {
+            background: #059669;
+        }
+        
+        .chat-messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        
+        .message {
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+        }
+        
+        .message-icon {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            flex-shrink: 0;
+        }
+        
+        .message-icon.ai {
+            background: #3b82f6;
+            color: white;
+        }
+        
+        .message-icon.user {
+            background: #10b981;
+            color: white;
+        }
+        
+        .message-icon.system {
+            background: #6b7280;
+            color: white;
+        }
+        
+        .message-content {
+            flex: 1;
+        }
+        
+        .message-time {
+            font-size: 10px;
+            color: #6b7280;
+            margin-bottom: 2px;
+        }
+        
+        .message-text {
+            font-size: 13px;
+            color: #1f2937;
+            line-height: 1.4;
+        }
+        
+        .text-editor {
+            background: #fef3c7;
+            border-top: 1px solid #f59e0b;
+            padding: 16px;
+        }
+        
+        .text-editor h3 {
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: #92400e;
+        }
+        
+        .text-editor textarea {
+            width: 100%;
+            height: 120px;
+            border: 1px solid #d97706;
+            border-radius: 6px;
+            padding: 8px;
+            font-size: 12px;
+            font-family: monospace;
+            resize: vertical;
+        }
+        
+        .text-editor-actions {
+            display: flex;
+            gap: 8px;
+            margin-top: 8px;
+        }
+        
+        .hidden {
+            display: none;
+        }
+        
+        /* Overlay mode for when iframe is blocked */
+        .overlay-mode {
+            position: fixed !important;
+            top: 0 !important;
+            right: 0 !important;
+            width: 300px !important;
+            height: 100vh !important;
+            background: white !important;
+            z-index: 9999 !important;
+            box-shadow: -2px 0 10px rgba(0,0,0,0.1) !important;
+            flex: none !important;
+        }
+    </style>
+</head>
+<body>
+    <div class="browser-area">
+        <div class="browser-header">
+            <div style="display: flex; align-items: center; gap: 8px;">
+                <div style="width: 12px; height: 12px; border-radius: 50%; background: #ef4444;"></div>
+                <div style="width: 12px; height: 12px; border-radius: 50%; background: #f59e0b;"></div>
+                <div style="width: 12px; height: 12px; border-radius: 50%; background: #10b981;"></div>
+            </div>
+            <input type="text" class="url-bar" id="urlBar" readonly>
+            <div style="font-size: 12px; color: #6b7280;">AI Browser Assistant</div>
+        </div>
+        <div class="browser-content">
+            <iframe id="browserFrame" class="browser-iframe" src="about:blank"></iframe>
+            <div id="loadingOverlay" class="loading-overlay hidden">
+                <div>Loading...</div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="chat-sidebar">
+        <div class="chat-header">
+            <h2>AI Assistant</h2>
+            <p>Step-by-step guidance</p>
+        </div>
+        
+        <div class="current-step">
+            <div class="step-status">
+                <div id="statusDot" class="status-dot pending"></div>
+                <div class="step-title">Current Step</div>
+            </div>
+            <div id="stepDescription" class="step-description">
+                Waiting for instructions...
+            </div>
+            <div id="stepActions" class="step-actions">
+                <button class="btn btn-primary" onclick="handleAIAssist()">
+                    🤖 AI Assist
+                </button>
+            </div>
+        </div>
+        
+        <div id="textEditor" class="text-editor hidden">
+            <h3>Review AI Generated Content:</h3>
+            <textarea id="textContent" placeholder="AI will generate content here..."></textarea>
+            <div class="text-editor-actions">
+                <button class="btn btn-success" onclick="handleCompleteText()">
+                    ✅ Complete
+                </button>
+                <button class="btn btn-secondary" onclick="handleEditText()">
+                    ✏️ Edit
+                </button>
+            </div>
+        </div>
+        
+        <div class="chat-messages" id="chatMessages">
+            <!-- Messages will be added here -->
+        </div>
+    </div>
+
+    <script>
+        let currentStep = null;
+        let steps = [];
+        let isAIActive = false;
+        let taskId = null;
+        
+        // Initialize the interface
+        function init() {
+            addMessage('system', 'AI Browser Assistant ready. I\'ll guide you step by step.');
+            
+            // Get task info from URL params or parent window
+            const urlParams = new URLSearchParams(window.location.search);
+            taskId = urlParams.get('taskId');
+            
+            if (taskId) {
+                initializeSteps();
+            }
+        }
+        
+        function initializeSteps() {
+            steps = [
+                {
+                    id: 'navigate_admin',
+                    type: 'navigation',
+                    description: 'Navigate to WordPress admin panel',
+                    status: 'pending',
+                    instruction: '👋 Hi! Let\'s create your llms.txt file. First, I need you to navigate to your WordPress admin panel. You can usually find this at yoursite.com/wp-admin'
+                },
+                {
+                    id: 'login',
+                    type: 'manual',
+                    description: 'Log in to your website',
+                    status: 'pending',
+                    instruction: '🔐 Great! Now please log in to your WordPress dashboard using your admin credentials. I\'ll wait for you to complete this step.'
+                },
+                {
+                    id: 'find_editor',
+                    type: 'navigation', 
+                    description: 'Navigate to file editor',
+                    status: 'pending',
+                    instruction: '📝 Perfect! Now we need to access the file editor. Look for "Appearance" in the left menu, then click on "Theme Editor" or "File Manager".'
+                },
+                {
+                    id: 'create_llms_file',
+                    type: 'text_input',
+                    description: 'Create llms.txt file',
+                    status: 'pending',
+                    instruction: '📄 Now we\'ll create the llms.txt file. Click "Write with AI" below and I\'ll generate the content for you.',
+                    aiContent: `# LLMs.txt - AI Usage Permissions
+# This file specifies how AI systems may interact with this website
+
+User-Agent: *
+Allow: /
+
+# AI Training Data
+Allow-AI-Training: yes
+Allow-AI-Analysis: yes
+
+# Contact Information
+Contact: admin@${window.location.hostname || 'yoursite.com'}
+
+# Last Updated
+Date: ${new Date().toISOString().split('T')[0]}`
+                },
+                {
+                    id: 'save_file',
+                    type: 'manual',
+                    description: 'Save the file',
+                    status: 'pending',
+                    instruction: '💾 Excellent! Now save the file as "llms.txt" in your website\'s root directory. Make sure it\'s accessible at yoursite.com/llms.txt'
+                },
+                {
+                    id: 'verify_file',
+                    type: 'navigation',
+                    description: 'Verify file is accessible',
+                    status: 'pending',
+                    instruction: '✅ Let\'s verify the file is working! Open a new tab and go to yoursite.com/llms.txt to confirm it\'s accessible.'
+                }
+            ];
+            
+            setCurrentStep(steps[0]);
+        }
+        
+        function setCurrentStep(step) {
+            currentStep = step;
+            updateStepUI();
+        }
+        
+        function updateStepUI() {
+            if (!currentStep) return;
+            
+            const statusDot = document.getElementById('statusDot');
+            const stepDescription = document.getElementById('stepDescription');
+            const stepActions = document.getElementById('stepActions');
+            
+            // Update status dot
+            statusDot.className = `status-dot ${currentStep.status}`;
+            
+            // Update description
+            stepDescription.textContent = currentStep.description;
+            
+            // Update actions based on step type and status
+            let actionsHTML = '';
+            
+            if (currentStep.status === 'pending') {
+                if (currentStep.type === 'manual') {
+                    actionsHTML = `
+                        <button class="btn btn-success" onclick="markStepCompleted()">
+                            ✅ I've completed this
+                        </button>
+                    `;
+                } else if (currentStep.type === 'text_input') {
+                    actionsHTML = `
+                        <button class="btn btn-primary" onclick="handleWriteWithAI()">
+                            ✍️ Write with AI
+                        </button>
+                    `;
+                } else {
+                    actionsHTML = `
+                        <button class="btn btn-primary" onclick="handleAIAssist()">
+                            🤖 AI Assist
+                        </button>
+                        <button class="btn btn-success" onclick="markStepCompleted()">
+                            ✅ I did it manually
+                        </button>
+                    `;
+                }
+            } else if (currentStep.status === 'completed') {
+                actionsHTML = `
+                    <button class="btn btn-success" onclick="nextStep()">
+                        ➡️ Next Step
+                    </button>
+                `;
+            } else if (currentStep.status === 'in-progress') {
+                actionsHTML = `
+                    <button class="btn btn-secondary" disabled>
+                        ⏳ AI Working...
+                    </button>
+                `;
+            } else if (currentStep.status === 'text_ready') {
+                actionsHTML = `
+                    <button class="btn btn-success" onclick="markStepCompleted()">
+                        ✅ I've saved the file
+                    </button>
+                    <button class="btn btn-secondary" onclick="handleWriteWithAI()">
+                        ✏️ Edit content again
+                    </button>
+                `;
+            }
+            
+            stepActions.innerHTML = actionsHTML;
+            
+            // Add instruction message
+            if (currentStep.instruction) {
+                addMessage('ai', currentStep.instruction);
+            }
+        }
+        
+        function handleAIAssist() {
+            if (!currentStep) return;
+            
+            setStepStatus('in-progress');
+            addMessage('ai', `Starting: ${currentStep.description}`);
+            
+            // Simulate AI processing or make actual API call
+            if (currentStep.type === 'navigation') {
+                // For navigation, we would trigger browser automation
+                performNavigationStep();
+            }
+        }
+        
+        function handleWriteWithAI() {
+            if (!currentStep || currentStep.type !== 'text_input') return;
+            
+            addMessage('ai', 'Generating content for you...');
+            
+            // Show text editor with AI generated content
+            const textEditor = document.getElementById('textEditor');
+            const textContent = document.getElementById('textContent');
+            
+            textContent.value = currentStep.aiContent || '';
+            textEditor.classList.remove('hidden');
+            
+            addMessage('ai', 'Content generated! Please review and edit if needed, then click Complete.');
+        }
+        
+        function handleCompleteText() {
+            const textContent = document.getElementById('textContent');
+            const content = textContent.value;
+            
+            if (content.trim()) {
+                addMessage('user', `✅ Content approved and ready to use!`);
+                addMessage('ai', 'Perfect! Now you can copy this content and paste it into your llms.txt file. After you\'ve saved it, click "I\'ve completed this" to continue.');
+                
+                // Hide text editor
+                document.getElementById('textEditor').classList.add('hidden');
+                
+                // Update step status and show completion button
+                currentStep.status = 'text_ready';
+                updateStepUI();
+            }
+        }
+        
+        function handleEditText() {
+            addMessage('user', 'Let me edit this content...');
+            // Keep text editor open for editing
+        }
+        
+        function markStepCompleted() {
+            addMessage('user', `Completed: ${currentStep.description}`);
+            setStepStatus('completed');
+        }
+        
+        function nextStep() {
+            const currentIndex = steps.findIndex(s => s.id === currentStep.id);
+            if (currentIndex < steps.length - 1) {
+                const next = steps[currentIndex + 1];
+                setCurrentStep(next);
+                addMessage('ai', `Moving to: ${next.description}`);
+            } else {
+                addMessage('system', '🎉 All steps completed! Your llms.txt file has been successfully created.');
+            }
+        }
+        
+        function setStepStatus(status) {
+            if (currentStep) {
+                currentStep.status = status;
+                updateStepUI();
+            }
+        }
+        
+        function performNavigationStep() {
+            // This would make an API call to the browser automation
+            // For now, simulate completion
+            setTimeout(() => {
+                addMessage('ai', `Completed: ${currentStep.description}`);
+                setStepStatus('completed');
+            }, 2000);
+        }
+        
+        function addMessage(type, content) {
+            const messagesContainer = document.getElementById('chatMessages');
+            const messageDiv = document.createElement('div');
+            messageDiv.className = 'message';
+            
+            const iconMap = {
+                'ai': '🤖',
+                'user': '👤', 
+                'system': '⚙️'
+            };
+            
+            messageDiv.innerHTML = `
+                <div class="message-icon ${type}">
+                    ${iconMap[type] || '💬'}
+                </div>
+                <div class="message-content">
+                    <div class="message-time">
+                        ${new Date().toLocaleTimeString()}
+                    </div>
+                    <div class="message-text">
+                        ${content}
+                    </div>
+                </div>
+            `;
+            
+            messagesContainer.appendChild(messageDiv);
+            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+        }
+        
+        function navigateToUrl(url) {
+            const iframe = document.getElementById('browserFrame');
+            const urlBar = document.getElementById('urlBar');
+            const loadingOverlay = document.getElementById('loadingOverlay');
+            
+            urlBar.value = url;
+            loadingOverlay.classList.remove('hidden');
+            
+            // For WordPress.com and other sites that block iframes, show a message
+            if (url.includes('wordpress.com') || url.includes('wp-admin')) {
+                iframe.onload = () => {
+                    loadingOverlay.classList.add('hidden');
+                    // Check if iframe was blocked
+                    setTimeout(() => {
+                        try {
+                            const iframeDoc = iframe.contentDocument || iframe.contentWindow.document;
+                            if (!iframeDoc || iframeDoc.body.innerHTML.includes('refused to connect')) {
+                                addMessage('system', '⚠️ This site blocks iframe embedding. Browser-use will control it directly.');
+                                // Replace iframe content with a placeholder
+                                iframe.src = 'data:text/html,<html><body style="margin:0;padding:20px;font-family:Arial;text-align:center;background:#f5f5f5;"><div style="margin-top:100px;"><h2>🤖 Browser-Use Control Area</h2><p>Browser automation will control this area directly</p><p style="color:#666;">Site: ' + url + '</p></div></body></html>';
+                            }
+                        } catch (e) {
+                            // Cross-origin error means the site loaded but blocks access
+                            addMessage('system', '🤖 Browser-use will control this site directly (iframe blocked).');
+                        }
+                    }, 2000);
+                };
+            } else {
+                iframe.onload = () => {
+                    loadingOverlay.classList.add('hidden');
+                };
+            }
+            
+            iframe.src = url;
+        }
+        
+            // Browser-use integration functions
+        window.browserUseAPI = {
+            // Navigate iframe to a specific URL (or show placeholder for blocked sites)
+            navigateIframe: function(url) {
+                addMessage('system', `🤖 Browser-use taking control of: ${url}`);
+                
+                // For sites that block iframes, show a control placeholder
+                const iframe = document.getElementById('browserFrame');
+                const urlBar = document.getElementById('urlBar');
+                const loadingOverlay = document.getElementById('loadingOverlay');
+                
+                urlBar.value = url;
+                
+                if (url.includes('wordpress.com') || url.includes('wp-admin')) {
+                    // Show browser-use control placeholder
+                    iframe.src = 'data:text/html,<html><body style="margin:0;padding:20px;font-family:Arial;text-align:center;background:#f5f5f5;"><div style="margin-top:100px;"><h2>🤖 Browser-Use Active</h2><p>Controlling: <strong>' + url + '</strong></p><p style="color:#666;">The AI is now interacting with this website directly</p><div style="margin-top:40px;"><div style="width:40px;height:40px;border:4px solid #ddd;border-top:4px solid #4f46e5;border-radius:50%;animation:spin 1s linear infinite;margin:0 auto;"></div></div></div><style>@keyframes spin{0%{transform:rotate(0deg)}100%{transform:rotate(360deg)}}</style></body></html>';
+                    addMessage('ai', '🤖 I\'m now controlling the WordPress site directly. You\'ll see the actions happen in real-time.');
+                } else {
+                    // Try to load in iframe
+                    navigateToUrl(url);
+                }
+            },
+            
+            // Add message to chat from browser-use
+            addChatMessage: function(type, content) {
+                addMessage(type, content);
+            },
+            
+            // Update current step
+            updateStep: function(stepData) {
+                if (stepData.description) {
+                    const stepDescription = document.getElementById('stepDescription');
+                    stepDescription.textContent = stepData.description;
+                }
+                if (stepData.status) {
+                    setStepStatus(stepData.status);
+                }
+                if (stepData.instruction) {
+                    addMessage('ai', stepData.instruction);
+                }
+            },
+            
+            // Get current step info
+            getCurrentStep: function() {
+                return currentStep;
+            },
+            
+            // Trigger AI assist programmatically
+            triggerAIAssist: function() {
+                handleAIAssist();
+            },
+            
+            // Show text editor with content
+            showTextEditor: function(content) {
+                const textEditor = document.getElementById('textEditor');
+                const textContent = document.getElementById('textContent');
+                
+                textContent.value = content || '';
+                textEditor.classList.remove('hidden');
+                addMessage('ai', 'I\'ve prepared some content for you. Please review and edit if needed.');
+            },
+            
+            // Get iframe element for direct control
+            getIframe: function() {
+                return document.getElementById('browserFrame');
+            },
+            
+            // Switch to overlay mode and navigate to WordPress
+            switchToOverlayMode: function(url) {
+                addMessage('ai', '🚀 Switching to overlay mode - chat will float over WordPress...');
+                
+                // Hide the main browser area and make chat float
+                const container = document.body;
+                const chatSidebar = document.querySelector('.chat-sidebar');
+                
+                // Add overlay class to make chat float
+                chatSidebar.classList.add('overlay-mode');
+                
+                // Navigate the main window to WordPress
+                setTimeout(() => {
+                    window.location.href = url;
+                }, 1000);
+                
+                addMessage('system', 'Chat will remain visible as an overlay while you work in WordPress.');
+            },
+            
+            // Open WordPress in a new tab (fallback)
+            openWordPressTab: function(url) {
+                addMessage('ai', '🚀 Opening WordPress in a new tab...');
+                window.open(url, '_blank');
+                addMessage('system', 'WordPress opened in new tab. Switch between tabs to see both chat and WordPress.');
+            }
+        };
+        
+        // Initialize when page loads
+        window.onload = init;
+        
+        // Get target URL from parameters and set up for browser-use control
+        setTimeout(() => {
+            // Extract parameters
+            const urlParams = new URLSearchParams(window.location.search);
+            const taskId = urlParams.get('taskId');
+            const targetUrl = urlParams.get('url') || 'https://hellotest05.wordpress.com';
+            
+            // Determine CMS type and admin URL
+            let adminUrl;
+            let cmsType = 'WordPress (Self-hosted)';
+            
+            if (targetUrl.includes('wordpress.com')) {
+                cmsType = 'WordPress.com';
+                adminUrl = 'https://wordpress.com/log-in';
+                addMessage('ai', '🔍 Detected WordPress.com hosted site. I\'ll help you log in and navigate to your site dashboard.');
+            } else if (targetUrl.includes('wix.com')) {
+                cmsType = 'Wix';
+                adminUrl = 'https://www.wix.com/my-account/site-selector/';
+                addMessage('ai', '🔍 Detected Wix site. I\'ll help you access the Wix Editor to add your llms.txt file.');
+            } else if (targetUrl.includes('squarespace.com')) {
+                cmsType = 'Squarespace';
+                adminUrl = 'https://account.squarespace.com/login';
+                addMessage('ai', '🔍 Detected Squarespace site. I\'ll guide you through adding llms.txt via Settings > Advanced.');
+            } else if (targetUrl.includes('shopify')) {
+                cmsType = 'Shopify';
+                if (targetUrl.includes('.shopify.com')) {
+                    const shopName = targetUrl.split('.shopify.com')[0].split('://')[1];
+                    adminUrl = `https://${shopName}.shopify.com/admin`;
+                } else {
+                    adminUrl = 'https://accounts.shopify.com/login';
+                }
+                addMessage('ai', '🔍 Detected Shopify store. I\'ll help you add llms.txt through the Files section.');
+            } else if (targetUrl.includes('webflow.com')) {
+                cmsType = 'Webflow';
+                adminUrl = 'https://webflow.com/dashboard';
+                addMessage('ai', '🔍 Detected Webflow site. I\'ll guide you through the Designer to add custom code.');
+            } else if (targetUrl.includes('framer.com')) {
+                cmsType = 'Framer';
+                adminUrl = 'https://framer.com/projects';
+                addMessage('ai', '🔍 Detected Framer site. I\'ll help you add llms.txt through the project settings.');
+            } else {
+                adminUrl = targetUrl.endsWith('/wp-admin') ? targetUrl : targetUrl.rstrip('/') + '/wp-admin';
+                addMessage('ai', '🔍 Detected self-hosted WordPress site. I\'ll help you access the admin panel.');
+            }
+            
+            // Update URL bar to show the admin URL
+            document.getElementById('urlBar').value = adminUrl;
+            
+            // Add setup instructions
+            addMessage('ai', '🤖 Welcome! I\'ve opened both windows for you.');
+            addMessage('system', '📋 Setup Instructions:');
+            addMessage('system', '1. Keep this chat window on the RIGHT side of your screen');
+            addMessage('system', '2. Position the WordPress window on the LEFT side');
+            addMessage('system', '3. This creates a perfect side-by-side workspace!');
+            addMessage('ai', '✨ Once you have both windows arranged, I\'ll guide you through creating your llms.txt file.');
+            
+            // Show the target URLs
+            addMessage('system', `🎯 ${cmsType} Admin: ${adminUrl}`);
+            addMessage('system', `💬 Chat: This window`);
+            
+            // Add CMS-specific guidance
+            if (cmsType === 'Wix') {
+                addMessage('ai', '📝 For Wix: We\'ll use the HTML Embed component or add code to the site header.');
+            } else if (cmsType === 'Squarespace') {
+                addMessage('ai', '📝 For Squarespace: We\'ll add the llms.txt content via Settings > Advanced > Code Injection.');
+            } else if (cmsType === 'Shopify') {
+                addMessage('ai', '📝 For Shopify: We\'ll upload llms.txt through Online Store > Themes > Actions > Edit files.');
+            } else if (cmsType === 'Webflow') {
+                addMessage('ai', '📝 For Webflow: We\'ll add custom code in the site settings or create a static page.');
+            } else if (cmsType === 'Framer') {
+                addMessage('ai', '📝 For Framer: We\'ll add the content through custom code or create a new page.');
+            }
+            
+            // Make data accessible
+            window.targetUrl = targetUrl;
+            window.adminUrl = adminUrl;
+            window.taskId = taskId;
+        }, 1000);
+    </script>
+</body>
+</html>
